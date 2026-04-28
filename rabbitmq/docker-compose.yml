@@ -1,0 +1,44 @@
+# =============================================================================
+# RabbitMQ — corre en su propia EC2 (privada, t3.small)
+# =============================================================================
+# Imagen oficial: https://hub.docker.com/_/rabbitmq
+# Tag 3.13-management incluye el plugin rabbitmq_management (UI en puerto 15672)
+# =============================================================================
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    hostname: rabbitmq-srv
+    restart: unless-stopped
+    environment:
+      # Credenciales del usuario default que crea RabbitMQ al primer boot.
+      # Doc: https://www.rabbitmq.com/docs/configure#supported-environment-variables
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST}
+      # Limita la memoria de RabbitMQ al 75% de la disponible.
+      # En t3.small (2GB RAM) eso da ~1.5GB para RabbitMQ.
+      # Doc: https://www.rabbitmq.com/docs/memory
+      RABBITMQ_VM_MEMORY_HIGH_WATERMARK: "0.75"
+    ports:
+      # 5672 = puerto AMQP (master + workers se conectan aquí)
+      # Lo restringimos a la red privada via Security Group sg-rabbitmq.
+      - "5672:5672"
+      # 15672 = Management UI. Solo accesible desde el proxy (Nginx hace
+      # proxy_pass al puerto 15672, ver nginx/rabbitmq.conf)
+      - "15672:15672"
+    volumes:
+      # Persistencia de datos de RabbitMQ (cuentas, vhosts, mensajes durables).
+      # Sin esto, al reiniciar el contenedor pierdes el usuario airflow.
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      # Doc: https://www.rabbitmq.com/docs/monitoring#health-checks
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  rabbitmq-data:

@@ -1,0 +1,61 @@
+# =============================================================================
+# WORKER — Airflow 3.2.0 Celery worker
+# =============================================================================
+# Cada EC2 worker corre este compose. Se conecta a:
+#   - Postgres del master (metadata + result backend)
+#   - RabbitMQ (broker)
+#
+# CELERY_HOSTNAME debe ser único por worker (worker-1, worker-2, etc).
+# Lo defines en su `.env`.
+# =============================================================================
+
+x-airflow-common: &airflow-common
+  build:
+    context: ..
+    args:
+      EXTRA_REQUIREMENTS: ${EXTRA_REQUIREMENTS}
+  env_file:
+    - .env
+  volumes:
+    - airflow_logs:/opt/airflow/logs
+    - airflow_config:/opt/airflow/config
+    - airflow_plugins:/opt/airflow/plugins
+    # Los workers también necesitan el código de los DAGs/tasks porque cuando
+    # ejecutan una task hacen import del módulo correspondiente.
+    - ../pipelines:/opt/pipelines
+  user: "${AIRFLOW_UID:-50000}:0"
+
+services:
+  airflow-worker:
+    <<: *airflow-common
+    hostname: ${CELERY_HOSTNAME}
+    # --autoscale max,min  → entre 1 y 4 workers concurrentes según carga.
+    # -H = hostname identificador para Celery (aparece así en Flower).
+    # -q = colas que escucha este worker.
+    command: airflow celery worker --autoscale 4,1 -H ${CELERY_HOSTNAME} -q ${QUEUES}
+    healthcheck:
+      # Healthcheck oficial recomendado por Airflow:
+      # https://airflow.apache.org/docs/apache-airflow/3.2.0/howto/docker-compose/index.html
+      test:
+        - "CMD-SHELL"
+        - >-
+          celery --app airflow.providers.celery.executors.celery_executor.app
+          inspect ping -d "celery@$${HOSTNAME}" ||
+          celery --app airflow.executors.celery_executor.app
+          inspect ping -d "celery@$${HOSTNAME}"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    mem_limit: 1g
+    environment:
+      # Doc oficial: en Airflow 3 se recomienda DUMB_INIT_SETSID=0 para que
+      # SIGTERM se propague correctamente a los procesos hijos del worker.
+      DUMB_INIT_SETSID: "0"
+      PYTHONPATH: /opt/pipelines
+    restart: always
+
+volumes:
+  airflow_logs:
+  airflow_config:
+  airflow_plugins:

@@ -1,0 +1,16 @@
+# =============================================================================
+# Este archivo NO se ejecuta. El cluster está distribuido en 3 EC2 distintas
+# y cada una tiene su propio compose:
+#
+#   master/docker-compose.yml     → corre en la EC2 master
+#   rabbitmq/docker-compose.yml   → corre en la EC2 rabbitmq
+#   worker/docker-compose.yml     → corre en cada EC2 worker (3 instancias)
+#
+# Ver README.md en la raíz para el orden de despliegue.
+# =============================================================================
+name: data-platform-stub
+services:
+  noop:
+    image: alpine:3.20
+    command: ["echo", "Este compose es un stub. Lee README.md y entra a master/, rabbitmq/ o worker/."]
+    profiles: ["never"]

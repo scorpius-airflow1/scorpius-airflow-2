@@ -1,0 +1,27 @@
+# Archivos .env (credenciales — NUNCA al repo)
+**/.env
+.env
+
+# Logs y caches generados por Airflow
+**/logs/
+**/config/
+**/plugins/
+
+# Postgres data si por alguna razón aparece como volumen local
+**/postgres_data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
